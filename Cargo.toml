@@ -1,0 +1,15 @@
+[package]
+name = "wgpu-lab"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# 日志处理
+env_logger = "0.11.8"
+log = "0.4.29"
+# 异步运行时
+pollster = "0.4.0"
+# 核心图形库
+wgpu = "28.0.0"
+# 窗口管理库
+winit = "0.30.12"
