@@ -1,0 +1,194 @@
+# QA 02: WGSL 基础语法
+
+## 1. WGSL 基本语法
+
+WGSL 是 WebGPU Shading Language，类似 C 语言：
+
+```wgsl
+// 定义结构体
+struct VertexInput {
+    @location(0) position: vec2<f32>,  // 字段名: 类型
+}
+
+// 定义函数
+fn 函数名(参数: 类型) -> 返回类型 {
+    // 函数体
+}
+```
+
+### 常用类型
+
+| 类型 | 含义 |
+|------|------|
+| `f32` | 32位浮点数 |
+| `vec2<f32>` | 2个浮点数的向量 |
+| `vec3<f32>` | 3个浮点数的向量 |
+| `vec4<f32>` | 4个浮点数的向量 |
+
+---
+
+## 2. `@location(N)` 是什么？
+
+**插槽编号**，用于数据传递。Rust 端和 WGSL 端必须对应。
+
+### Rust 端
+
+```rust
+wgpu::VertexAttribute {
+    shader_location: 0,  // slot 0
+    format: wgpu::VertexFormat::Float32x2,
+}
+```
+
+### WGSL 端
+
+```wgsl
+struct VertexInput {
+    @location(0) position: vec2<f32>,  // 读取 slot 0
+}
+```
+
+**两边的数字必须一致！**
+
+---
+
+## 3. Slot 是什么？
+
+**Slot = 绑定点位**，就像插座上的孔。
+
+```
+GPU 顶点输入端
+┌─────────────────────────────────┐
+│  Slot 0    Slot 1    Slot 2    │  ← 多个插槽
+│  ┌────┐    ┌────┐    ┌────┐    │
+│  │    │    │    │    │    │    │
+└──┴────┴────┴────┴────┴────┴────┘
+     ↑
+     │ 把 Vertex Buffer 插到这里
+```
+
+### 代码里的三处对应
+
+**1. 绑定 Buffer 到 Slot**
+
+```rust
+render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+//                       ↑
+//                       Slot 0
+```
+
+**2. 定义 Slot 的数据格式**
+
+```rust
+buffers: &[Vertex::desc()],  // 数组索引 0 = Slot 0
+```
+
+**3. WGSL 从 Slot 读取**
+
+```wgsl
+struct VertexInput {
+    @location(0) position: vec2<f32>,  // 从 Slot 0 读取
+}
+```
+
+### 为什么需要多个 Slot？
+
+可以绑定多个 Vertex Buffer，每个存不同数据：
+
+```rust
+// Rust
+render_pass.set_vertex_buffer(0, &self.position_buffer);  // Slot 0: 位置
+render_pass.set_vertex_buffer(1, &self.color_buffer);     // Slot 1: 颜色
+```
+
+```wgsl
+// WGSL
+struct VertexInput {
+    @location(0) position: vec2<f32>,  // Slot 0
+    @location(1) color: vec3<f32>,     // Slot 1
+}
+```
+
+### 总结
+
+| 术语 | 含义 |
+|------|------|
+| Slot | GPU 顶点输入的绑定槽位（0, 1, 2...） |
+| `set_vertex_buffer(0, ...)` | 把 Buffer 绑定到 Slot 0 |
+| `@location(0)` | 从 Slot 0 读取数据 |
+
+**Slot 0 → location(0)**，两边数字要对应。
+
+---
+
+## 4. `@builtin(position)` 是什么？
+
+`@builtin` 标记 GPU 内置的特殊变量，`position` 指定是屏幕坐标。
+
+### 常见内置变量
+
+| 写法 | 含义 |
+|------|------|
+| `@builtin(position)` | 屏幕坐标 |
+| `@builtin(vertex_index)` | 顶点索引（第几个顶点） |
+
+### 为什么需要标记？
+
+一个结构体可能有多个字段，GPU 需要知道哪个是屏幕坐标：
+
+```wgsl
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,  // 这个是屏幕坐标！
+    @location(0) color: vec3<f32>,                // 普通数据
+}
+```
+
+---
+
+## 5. 为什么屏幕坐标是 vec4？
+
+```wgsl
+out.clip_position = vec4<f32>(in.position, 0.0, 1.0);
+//                      ↑          ↑       ↑    ↑
+//                    x, y       z=0    w=1
+```
+
+| 分量 | 含义 |
+|------|------|
+| x, y | 屏幕坐标 |
+| z | 深度（后续章节） |
+| w | 齐次坐标（用于透视除法） |
+
+---
+
+## 6. 顶点着色器 vs 片段着色器
+
+| | 顶点着色器 | 片段着色器 |
+|--|-----------|-----------|
+| 输入 | Vertex Buffer 数据 | 插值后的数据 |
+| 输出 | 屏幕坐标 | 像素颜色 |
+| 执行频率 | 每个顶点一次 | 每个像素一次 |
+
+---
+
+## 7. 完整数据流
+
+```
+CPU (Rust)
+    │
+    │  Vertex { position: [0.0, 0.5] }
+    ↓
+Vertex Buffer (显存)
+    │
+    │  @location(0)
+    ↓
+顶点着色器 (vs_main)
+    │
+    │  @builtin(position)
+    ↓
+片段着色器 (fs_main)
+    │
+    │  @location(0) 输出颜色
+    ↓
+屏幕像素
+```
