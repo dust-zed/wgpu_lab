@@ -136,3 +136,87 @@ src/
 ├── pipeline.rs    # 渲染管线
 └── shader.wgsl    # 着色器
 ```
+
+---
+
+## 索引缓冲 (Index Buffer)
+
+### 为什么需要索引缓冲？
+
+画正方形需要 2 个三角形 = 6 个顶点，但实际上正方形只有 4 个角。
+
+**问题**：顶点重复，浪费显存。
+
+| 不用索引 | 用索引 |
+|---------|--------|
+| 6 个顶点 | 4 个顶点 + 6 个索引 |
+| 有重复 | 无重复 |
+
+### 概念
+
+**Index Buffer** = 一个索引数组，告诉 GPU "用哪些顶点、按什么顺序画"。
+
+```
+Vertex Buffer（4个顶点）      Index Buffer（6个索引）
+┌─────────────────┐         ┌─────────────────┐
+│ v0: 左上        │         │ 0, 2, 1,        │  ← 三角形1
+│ v1: 右上        │  <───   │ 2, 3, 1         │  ← 三角形2
+│ v2: 左下        │         │                 │
+│ v3: 右下        │         └─────────────────┘
+└─────────────────┘
+```
+
+### 实现
+
+**1. 定义顶点（4个，不重复）**
+
+```rust
+pub const VERTICES_SQUARE: &[Vertex] = &[
+    Vertex { position: [-0.5, 0.5] },  // v0: 左上
+    Vertex { position: [0.5, 0.5] },   // v1: 右上
+    Vertex { position: [-0.5, -0.5] }, // v2: 左下
+    Vertex { position: [0.5, -0.5] },  // v3: 右下
+];
+```
+
+**2. 定义索引（指定顺序）**
+
+```rust
+pub const INDICES_SQUARE: &[u16] = &[
+    0, 2, 1, // 三角形1: v0 → v2 → v1
+    2, 3, 1, // 三角形2: v2 → v3 → v1
+];
+```
+
+**3. 创建 Index Buffer**
+
+```rust
+let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+    label: Some("Index Buffer"),
+    contents: bytemuck::cast_slice(INDICES_SQUARE),
+    usage: wgpu::BufferUsages::INDEX,
+});
+```
+
+**4. 绑定并绘制**
+
+```rust
+// 绑定索引缓冲，指定索引格式
+render_pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+// 用索引绘制
+render_pass.draw_indexed(0..6, 0, 0..1);  // 6 个索引 = 2 个三角形
+```
+
+### draw vs draw_indexed
+
+| 方法 | 用途 |
+|------|------|
+| `draw(0..3, 0..1)` | 直接按顶点顺序画 |
+| `draw_indexed(0..6, 0, 0..1)` | 按索引顺序画 |
+
+### 索引格式
+
+| 格式 | 范围 | 适用场景 |
+|------|------|---------|
+| `Uint16` | 0 ~ 65535 | 大多数情况够用 |
+| `Uint32` | 0 ~ 42亿 | 超大模型 |

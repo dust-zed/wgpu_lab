@@ -15,6 +15,8 @@ pub struct State {
     window: Arc<Window>,
     render_pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+    num_indices: u32, // 索引数量
 }
 
 impl State {
@@ -81,8 +83,15 @@ impl State {
         // 创建 Vertex Buffer
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Vertex Buffer"),
-            contents: bytemuck::cast_slice(crate::vertex::VERTICES), // 把顶点数据转成字节
-            usage: wgpu::BufferUsages::VERTEX,                       // 标记用途
+            contents: bytemuck::cast_slice(crate::vertex::VERTICES_SQUARE), // 把顶点数据转成字节
+            usage: wgpu::BufferUsages::VERTEX,                              // 标记用途
+        });
+
+        // 创建 Index Buffer
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Index Buffer"),
+            contents: bytemuck::cast_slice(crate::vertex::INDICES_SQUARE),
+            usage: wgpu::BufferUsages::INDEX,
         });
 
         // === 6. 创建渲染管线 ===
@@ -97,6 +106,8 @@ impl State {
             size,
             render_pipeline,
             vertex_buffer,
+            index_buffer,
+            num_indices: 6,
         }
     }
 
@@ -155,7 +166,8 @@ impl State {
             });
             render_pass.set_pipeline(&self.render_pipeline);
             render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            render_pass.draw(0..3, 0..1); // 画三个顶点（1 个三角形）
+            render_pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            render_pass.draw_indexed(0..6, 0, 0..1); // 画6个顶点（2 个三角形）
         } // 离开作用域，渲染通道结束
 
         // 5. 提交指令给 GPU

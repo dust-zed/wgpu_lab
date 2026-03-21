@@ -33,3 +33,24 @@ pub const VERTICES: &[Vertex] = &[
         position: [0.5, -0.5],
     }, // 右下
 ];
+
+// 正方形的 4 个顶点
+pub const VERTICES_SQUARE: &[Vertex] = &[
+    Vertex {
+        position: [-0.5, 0.5],
+    }, // v0: 左上
+    Vertex {
+        position: [0.5, 0.5],
+    }, // v1: 右上
+    Vertex {
+        position: [-0.5, -0.5],
+    }, // v2: 左下
+    Vertex {
+        position: [0.5, -0.5],
+    }, // v3: 右下
+];
+
+pub const INDICES_SQUARE: &[u16] = &[
+    0, 2, 1, // 三角形 1： v0 -> v2 -> v1
+    2, 3, 1, // 三角形 2： v2 -> v3 -> v1
+];
